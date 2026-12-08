@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Neon RPS - a Rock Paper Scissors arena with difficulty levels, streaks, achievements and a leaderboard." />
+  <title>Neon RPS | Rock Paper Scissors Arena</title>
+
+  <!-- Google Fonts (the game falls back to system fonts if you are offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Animated neon background orbs -->
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-orb orb-3"></div>
+
+  <!-- Canvas used for the confetti win effect -->
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- Achievement notifications appear here -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <!-- ========================= TOP BAR ========================= -->
+  <header class="topbar">
+    <button id="brandBtn" class="brand" type="button" aria-label="Go to main menu">
+      <span class="brand-logo">⚡</span>
+      <span class="brand-text">NEON<span>RPS</span></span>
+    </button>
+
+    <div class="topbar-actions">
+      <span id="playerChip" class="player-chip hidden"></span>
+      <button id="themeBtn" class="icon-btn" type="button" aria-label="Switch to light theme" title="Light / Dark theme">☀️</button>
+      <button id="muteBtn" class="icon-btn" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute / Unmute">🔊</button>
+    </div>
+  </header>
+
+  <main class="app">
+
+    <!-- ===================== WELCOME SCREEN ===================== -->
+    <section id="welcomeScreen" class="card screen welcome-card">
+      <p class="eyebrow">Neon Arena Edition</p>
+      <h1 class="title">Rock <span>Paper</span> Scissors</h1>
+
+      <div class="hero-icons" aria-hidden="true">
+        <span>✊</span><span>✋</span><span>✌️</span>
+      </div>
+
+      <!-- Lifetime stats snapshot (saved in localStorage) -->
+      <div class="hero-stats">
+        <div class="chip"><span class="chip-value" data-stat="games">0</span><span class="chip-label">Games</span></div>
+        <div class="chip"><span class="chip-value" data-stat="winRate">0%</span><span class="chip-label">Win rate</span></div>
+        <div class="chip"><span class="chip-value" data-stat="bestStreak">0</span><span class="chip-label">Best streak</span></div>
+        <div class="chip"><span class="chip-value" data-stat="badges">0/9</span><span class="chip-label">Badges</span></div>
+      </div>
+
+      <!-- Player setup -->
+      <div class="setup">
+        <div class="field">
+          <label class="field-label" for="playerNameInput">Your name</label>
+          <input id="playerNameInput" class="input" type="text" maxlength="14" placeholder="Enter your name" autocomplete="off" />
+        </div>
+        <div class="field">
+          <span class="field-label">Difficulty</span>
+          <div class="seg" role="group" aria-label="Difficulty">
+            <button type="button" class="seg-btn diff-btn" data-difficulty="easy">😊 Easy</button>
+            <button type="button" class="seg-btn diff-btn" data-difficulty="medium">⚔️ Medium</button>
+            <button type="button" class="seg-btn diff-btn" data-difficulty="hard">💀 Hard</button>
+          </div>
+          <p class="diff-desc"></p>
+        </div>
+      </div>
+
+      <div class="how-to">
+        <h2>How to Play</h2>
+        <ol>
+          <li>Enter your name, pick a difficulty and press <strong>Start Game</strong>.</li>
+          <li>Choose <strong>Rock</strong>, <strong>Paper</strong> or <strong>Scissors</strong>.</li>
+          <li>After a 3-2-1 countdown, the computer reveals its move.</li>
+          <li>A match is <strong>Best of 5</strong> rounds. Win rounds to build a streak and earn badges!</li>
+        </ol>
+
+        <div class="rules">
+          <div class="rule">✊ Rock <em>beats</em> ✌️ Scissors</div>
+          <div class="rule">✋ Paper <em>beats</em> ✊ Rock</div>
+          <div class="rule">✌️ Scissors <em>beats</em> ✋ Paper</div>
+        </div>
+
+        <p class="hint">Tip: press <kbd>R</kbd> <kbd>P</kbd> <kbd>S</kbd> on your keyboard to play faster.</p>
+      </div>
+
+      <button id="startBtn" class="btn btn-primary" type="button">▶ Start Game</button>
+    </section>
+
+    <!-- ======================= GAME SCREEN ====================== -->
+    <div id="gameScreen" class="game-layout screen hidden">
+
+      <!-- ---------- Left: the game ---------- -->
+      <section class="card game-card">
+
+        <header class="game-header">
+          <div>
+            <h2 class="game-title">Best of 5</h2>
+            <p class="round-label" id="roundLabel">Round 1 / 5</p>
+          </div>
+          <div class="tracker" id="roundTracker" aria-label="Round results"></div>
+        </header>
+
+        <!-- Difficulty (locked while a match is in progress) -->
+        <div class="diff-row">
+          <span class="field-label">Difficulty</span>
+          <div class="seg" role="group" aria-label="Difficulty">
+            <button type="button" class="seg-btn diff-btn" data-difficulty="easy">😊 Easy</button>
+            <button type="button" class="seg-btn diff-btn" data-difficulty="medium">⚔️ Medium</button>
+            <button type="button" class="seg-btn diff-btn" data-difficulty="hard">💀 Hard</button>
+          </div>
+        </div>
+        <p class="diff-desc"></p>
+
+        <!-- Win streak -->
+        <div class="streak-row">
+          <div class="streak-pill" id="streakPill">
+            <span class="streak-label"><span class="flame">🔥</span> Win Streak</span>
+            <strong class="streak-value" data-stat="currentStreak">0</strong>
+          </div>
+          <div class="streak-pill">
+            <span class="streak-label">🏅 Best Streak</span>
+            <strong class="streak-value" data-stat="bestStreak">0</strong>
+          </div>
+        </div>
+
+        <!-- Match scoreboard -->
+        <div class="scoreboard">
+          <div class="score-box score-player">
+            <span class="score-name">You</span>
+            <span class="score-value" id="playerScore">0</span>
+          </div>
+          <div class="score-box score-draw">
+            <span class="score-name">Draws</span>
+            <span class="score-value" id="drawScore">0</span>
+          </div>
+          <div class="score-box score-computer">
+            <span class="score-name">Computer</span>
+            <span class="score-value" id="computerScore">0</span>
+          </div>
+        </div>
+
+        <!-- Arena: both selections are displayed here -->
+        <div class="arena">
+          <div class="fighter" id="playerCard">
+            <span class="fighter-label">You</span>
+            <span class="fighter-emoji" id="playerChoice">❔</span>
+            <span class="fighter-name" id="playerChoiceName">Waiting…</span>
+          </div>
+
+          <div class="vs" id="vsBadge">VS</div>
+
+          <div class="fighter" id="computerCard">
+            <span class="fighter-label">Computer</span>
+            <span class="fighter-emoji flip" id="computerChoice">❔</span>
+            <span class="fighter-name" id="computerChoiceName">Waiting…</span>
+          </div>
+        </div>
+
+        <!-- Round result message -->
+        <div class="result" id="resultBox" role="status" aria-live="polite">
+          <h3 class="result-title" id="resultTitle">Choose your move!</h3>
+          <p class="result-detail" id="resultDetail">Pick Rock, Paper or Scissors to start round 1.</p>
+        </div>
+
+        <!-- Move buttons -->
+        <div class="choices" id="choices">
+          <button class="choice-btn" type="button" data-choice="rock">
+            <span class="choice-emoji">✊</span>
+            <span class="choice-label">Rock</span>
+          </button>
+          <button class="choice-btn" type="button" data-choice="paper">
+            <span class="choice-emoji">✋</span>
+            <span class="choice-label">Paper</span>
+          </button>
+          <button class="choice-btn" type="button" data-choice="scissors">
+            <span class="choice-emoji">✌️</span>
+            <span class="choice-label">Scissors</span>
+          </button>
+        </div>
+
+        <div class="controls">
+          <button id="resetBtn" class="btn btn-ghost" type="button">↻ Reset Game</button>
+          <button id="menuBtn" class="btn btn-ghost" type="button">⌂ Main Menu</button>
+        </div>
+      </section>
+
+      <!-- ---------- Right: player hub (stats, badges, leaderboard, history) ---------- -->
+      <aside class="card hub-card" aria-label="Player hub">
+        <h2 class="hub-title">Player Hub</h2>
+
+        <div class="seg tabs" role="tablist" aria-label="Player hub sections">
+          <button class="seg-btn tab-btn active" type="button" role="tab" aria-selected="true" data-tab="stats"><span class="tab-icon">📊</span><span>Stats</span></button>
+          <button class="seg-btn tab-btn" type="button" role="tab" aria-selected="false" data-tab="badges"><span class="tab-icon">🏅</span><span>Badges</span></button>
+          <button class="seg-btn tab-btn" type="button" role="tab" aria-selected="false" data-tab="leaderboard"><span class="tab-icon">🏆</span><span>Ranks</span></button>
+          <button class="seg-btn tab-btn" type="button" role="tab" aria-selected="false" data-tab="history"><span class="tab-icon">🕘</span><span>History</span></button>
+        </div>
+
+        <div class="tab-panels">
+
+          <!-- Stats -->
+          <section class="tab-panel active" role="tabpanel" data-panel="stats">
+            <div class="winrate">
+              <div class="winrate-top"><span>Win Rate</span><strong data-stat="winRate">0%</strong></div>
+              <div class="bar"><div class="bar-fill" id="winRateBar"></div></div>
+            </div>
+            <div class="stat-grid">
+              <div class="stat-tile"><span class="stat-label">Games Played</span><span class="stat-value" data-stat="games">0</span></div>
+              <div class="stat-tile"><span class="stat-label">Wins</span><span class="stat-value stat-win" data-stat="wins">0</span></div>
+              <div class="stat-tile"><span class="stat-label">Losses</span><span class="stat-value stat-lose" data-stat="losses">0</span></div>
+              <div class="stat-tile"><span class="stat-label">Draws</span><span class="stat-value stat-draw" data-stat="draws">0</span></div>
+              <div class="stat-tile"><span class="stat-label">Best Streak</span><span class="stat-value" data-stat="bestStreak">0</span></div>
+              <div class="stat-tile"><span class="stat-label">Current Streak</span><span class="stat-value" data-stat="currentStreak">0</span></div>
+              <div class="stat-tile"><span class="stat-label">Matches Played</span><span class="stat-value" data-stat="matches">0</span></div>
+              <div class="stat-tile"><span class="stat-label">Matches Won</span><span class="stat-value" data-stat="matchWins">0</span></div>
+            </div>
+          </section>
+
+          <!-- Achievement badges -->
+          <section class="tab-panel" role="tabpanel" data-panel="badges">
+            <p class="panel-note" id="badgeCount">0 / 9 unlocked</p>
+            <div class="badge-grid" id="badgeGrid"></div>
+          </section>
+
+          <!-- Leaderboard -->
+          <section class="tab-panel" role="tabpanel" data-panel="leaderboard">
+            <div class="totals">
+              <div class="chip"><span class="chip-value stat-win" data-stat="wins">0</span><span class="chip-label">Total wins</span></div>
+              <div class="chip"><span class="chip-value stat-lose" data-stat="losses">0</span><span class="chip-label">Total losses</span></div>
+              <div class="chip"><span class="chip-value stat-draw" data-stat="draws">0</span><span class="chip-label">Draws</span></div>
+            </div>
+            <p class="panel-note">Top 10 matches on this device</p>
+            <ol class="lb-list" id="leaderboardList"></ol>
+          </section>
+
+          <!-- Game history -->
+          <section class="tab-panel" role="tabpanel" data-panel="history">
+            <p class="panel-note">Your last 10 rounds</p>
+            <ol class="h-list" id="historyList"></ol>
+            <button id="clearHistoryBtn" class="btn btn-ghost btn-small" type="button">Clear history</button>
+          </section>
+        </div>
+
+        <button id="resetDataBtn" class="link-btn" type="button">Reset all saved data</button>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="footer">Built with HTML, CSS &amp; JavaScript · Your progress is saved in this browser</footer>
+
+  <!-- ================= FINAL WINNER MODAL ================= -->
+  <div id="resultModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-emoji" id="modalEmoji">🏆</div>
+      <h2 id="modalTitle">You Win!</h2>
+      <p id="modalText"></p>
+      <div class="modal-score" id="modalScore"></div>
+      <p class="modal-points" id="modalPoints"></p>
+      <div class="modal-actions">
+        <button id="playAgainBtn" class="btn btn-primary" type="button">🔁 Play Again</button>
+        <button id="modalMenuBtn" class="btn btn-ghost" type="button">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
